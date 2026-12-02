@@ -65,8 +65,9 @@ internal sealed class TestRelay(int seed, Func<int, ConnectionProfile> linkFor)
     }
 
     public double Now { get; private set; }
+    private TimeProvider? time;
     // Every client's clock: a run never reads the machine's, or how fast it ran would change it.
-    public TimeProvider Time => field ??= new VirtualTime(this);
+    public TimeProvider Time => time ??= new VirtualTime(this);
     public IReadOnlyList<string> Rejected => rejected;
     // The longest a host's message took from its send to a peer's queue.
     public double MaxHostDelay { get; private set; }

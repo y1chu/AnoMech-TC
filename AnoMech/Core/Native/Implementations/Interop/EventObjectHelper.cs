@@ -1,7 +1,6 @@
 using AnoMech.Core.Native.Implementations.Pointers;
-using FFXIVClientStructs.FFXIV.Client.Game.Network;
+using AnoMech.Core.Native.Implementations.Packets;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
-using FFXIVClientStructs.FFXIV.Client.Network;
 
 namespace AnoMech.Core.Native.Implementations.Interop;
 
@@ -39,7 +38,7 @@ internal static unsafe class EventObjectHelper
         if (packet->EntityId == 0)
             packet->EntityId = DefaultEntityIdBase + packet->ObjectIndex;
 
-        PacketDispatcher.HandleSpawnObjectPacket(0, packet);
+        SpawnPacketHandlers.SpawnObject(0, packet);
         slot = packet->ObjectIndex;
         eventObject = EventObjectManagerPointers.GetEventObjectByIndex(manager, (uint)slot);
         return eventObject != null;

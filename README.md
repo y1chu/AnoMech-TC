@@ -1,6 +1,22 @@
 
 # ![AnoMech](images/icon.png) AnoMech
 
+## 台服版
+
+這個分支是台服 Dalamud API 13 版，目前對應遊戲版本 `2026.11.05.0000.0000`。
+
+先到旅館房間，輸入 `/anomech`，選好機制後按 **Start**。練完按 **Return to inn**，回到旅館後再關閉插件。
+
+目前台服還沒有 Dancing Mad，所以練習選單不會顯示這場。其他已檢查的場地包含 FRU、TOP、DSR、TEA、UWU 和 UCOB。
+
+編譯請用：
+
+```powershell
+./build-tc.ps1
+```
+
+需要 .NET 9 SDK 和台服 Dalamud。輸出的安裝包是 `artifacts/AnoMech-TC.zip`。
+
 *Another FFXIV mechanics simulator*
 
 ---

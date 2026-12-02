@@ -56,8 +56,8 @@ public sealed unsafe partial class ZoneControl : IZoneControl
     // effect packet has to carry a counter above everything the client already processed, or it
     // reads as stale. Opcodes are this client build's.
     public uint MaxActionEffectCounter { get; private set; }
-    private const ushort ActionEffect1Opcode = 0x0371;
-    private const ushort ActionEffect8Opcode = 0x03C8;
+    private const ushort ActionEffect1Opcode = TcClientProfile.ActionEffect1Opcode;
+    private const ushort ActionEffect8Opcode = TcClientProfile.ActionEffect8Opcode;
 
     // ── State ─────────────────────────────────────────────────────────────────
 
@@ -91,6 +91,8 @@ public sealed unsafe partial class ZoneControl : IZoneControl
         // Heartbeat (ZoneUp) opcode — auto-detected by signature (from Hyperborea Memory.cs)
         heartbeatOpcode = (ushort)Marshal.ReadInt32(
             Plugin.SigScanner.ScanText("C7 44 24 ?? ?? ?? ?? ?? 48 F7 F1") + 0x4);
+        if (heartbeatOpcode != TcClientProfile.HeartbeatOpcode)
+            throw new NotSupportedException($"The TC heartbeat opcode does not match this client ({heartbeatOpcode:X4}).");
         Plugin.Log.Information($"[ZoneControl] Heartbeat opcode: {heartbeatOpcode}");
 
         // Send-packet hook (sig from Hyperborea Memory.cs)
@@ -201,6 +203,15 @@ public sealed unsafe partial class ZoneControl : IZoneControl
     // refused or the firewall didn't arm; nothing is loaded then.
     public bool Enter(uint territoryId, Vector3 playerSpawn)
     {
+        var territory = Plugin.DataManager.GetExcelSheet<TerritoryType>().GetRowOrDefault(territoryId);
+        if (!Natives.Data.HasDutyTerritory(territoryId)
+            || territory is null
+            || string.IsNullOrEmpty(territory.Value.Bg.ExtractText())
+            || !Plugin.DataManager.FileExists($"bg/{territory.Value.Bg.ExtractText()}.lvb"))
+        {
+            DiagnosticLog.Warn($"[ZoneControl] This TC client does not contain the duty or map for territory {territoryId}.");
+            return false;
+        }
         if (StartBlockedReason() is { } blocked)
         {
             AnoMech.Core.DiagnosticLog.Warn($"[ZoneGuard] Enter refused: {blocked}.");
@@ -272,7 +283,8 @@ public sealed unsafe partial class ZoneControl : IZoneControl
         var mgr = WeatherManager.Instance();
         if (mgr == null) return;
         var slot = mgr->Weathers[ServerWeatherSlot];
-        originalWeather = (slot.CurrentWeatherId, slot.IsCurrentWeatherForced);
+        // These flags exist in the TC client but are not named in its shared structs.
+        originalWeather = (slot.CurrentWeatherId, ((byte*)&slot)[0x14] != 0);
     }
 
     private static void ReceiveWeatherChange(byte weatherId, bool forced, float transition)
@@ -346,7 +358,7 @@ public sealed unsafe partial class ZoneControl : IZoneControl
         if (mgr != null && mgr->WeatherIndex < mgr->Weathers.Length)
         {
             var sw = mgr->Weathers[mgr->WeatherIndex];
-            slotInfo = $"slot[{mgr->WeatherIndex}] Current={sw.CurrentWeatherId} Next={sw.NextWeatherId} ForcedCurrent={sw.IsCurrentWeatherForced} ForcedNext={sw.IsNextWeatherForced}";
+            slotInfo = $"slot[{mgr->WeatherIndex}] Current={sw.CurrentWeatherId} Next={sw.NextWeatherId} ForcedCurrent={((byte*)&sw)[0x14] != 0} ForcedNext={((byte*)&sw)[0x15] != 0}";
         }
         // EnvScene._weatherIds (32 bytes): the zone's own per-EnvSpace weather table, a local
         // position-resolved source of the silent ActiveWeather reassert.
@@ -363,7 +375,7 @@ public sealed unsafe partial class ZoneControl : IZoneControl
         // against the zone's layout; logged with the position so a revert can be tied to it.
         var envSpacePtr = (nint)(env != null ? env->EnvSpace : null);
         var envLocationPtr = (nint)(env != null && env->EnvSpace != null ? env->EnvSpace->EnvLocation : null);
-        var locationCount = env != null && env->EnvScene != null ? env->EnvScene->LocationCount : 0u;
+        var locationCount = "not exposed by TC host";
         var playerPos = Plugin.ObjectTable.LocalPlayer?.Position;
         var posInfo = playerPos is { } p ? $"{p.X:F2},{p.Y:F2},{p.Z:F2}" : "n/a";
         AnoMech.Core.DiagnosticLog.Info(
@@ -490,7 +502,7 @@ public sealed unsafe partial class ZoneControl : IZoneControl
         {
             if (Plugin.ObjectTable.LocalPlayer != null)
             {
-                PacketDispatcher.HandleActorControlPacket(Plugin.ObjectTable.LocalPlayer.EntityId, 54, 1, 0, 0, 0, 0, 0, 0, 0, 0xE0000000, false);
+                PacketDispatcherPointers.HandleActorControlPacket(Plugin.ObjectTable.LocalPlayer.EntityId, 54, 1, 0, 0, 0, 0, 0, 0, 0, 0xE0000000, false);
             }
         }
         catch (Exception e)
@@ -542,6 +554,7 @@ public sealed unsafe partial class ZoneControl : IZoneControl
     internal static bool HoldsSends => Current is { } zone && zone.sendPacketHook.IsEnabled && (zone.IsActive || zone.sendHoldActive);
     // Where the server last placed the character: the hold's start, or the latest zone-in during it.
     private Vector3? holdPosition;
+    private float? holdRotation;
     private ClientCounters? holdCounters;
     private bool holdSawZoning;
 
@@ -557,6 +570,7 @@ public sealed unsafe partial class ZoneControl : IZoneControl
                 return;
             }
             holdPosition = Plugin.ObjectTable.LocalPlayer?.Position;
+            holdRotation = Plugin.ObjectTable.LocalPlayer?.Rotation;
             holdCounters = TakeClientCounters();
             holdSawZoning = false;
             try { sendPacketHook.Enable(); }
@@ -578,6 +592,11 @@ public sealed unsafe partial class ZoneControl : IZoneControl
             catch (Exception e) { AnoMech.Core.DiagnosticLog.Warn($"[ZoneControl] The send filter would not disable: {e.Message}"); }
         }
         sendHoldActive = sendPacketHook.IsEnabled;
+        if (!sendHoldActive)
+        {
+            holdPosition = null;
+            holdRotation = null;
+        }
         AnoMech.Core.DiagnosticLog.Info(sendHoldActive == hold
             ? $"[ZoneControl] Send firewall {(hold ? "held: only the heartbeat leaves the client" : "released")} (debug hold, no session active)."
             : $"[ZoneControl] Send firewall NOT {(hold ? "held" : "released")}: the hook would not change (debug hold).");
@@ -596,6 +615,11 @@ public sealed unsafe partial class ZoneControl : IZoneControl
         }
         // A debug hold the lift just took down is over too, or the next hold would find it "on".
         sendHoldActive = false;
+        if (!sendPacketHook.IsEnabled)
+        {
+            holdPosition = null;
+            holdRotation = null;
+        }
         return !sendPacketHook.IsEnabled && !receivePacketHook.IsEnabled;
     }
 
@@ -692,7 +716,7 @@ public sealed unsafe partial class ZoneControl : IZoneControl
     private const uint InstanceContentDirectorBase = 0x80030000;
 
     private static void SendDirectorControl(uint category, uint directorId, uint contentId = 0)
-        => PacketDispatcher.HandleActorControlPacket(Plugin.ObjectTable.LocalPlayer!.EntityId, category, directorId, contentId, 0, 0, 0, 0, 0, 0, 0xE0000000, false);
+        => PacketDispatcherPointers.HandleActorControlPacket(Plugin.ObjectTable.LocalPlayer!.EntityId, category, directorId, contentId, 0, 0, 0, 0, 0, 0, 0xE0000000, false);
 
     private void SetLocalPlayerPosition(Vector3 position, float? rotation = null)
     {
@@ -763,7 +787,11 @@ public sealed unsafe partial class ZoneControl : IZoneControl
         {
             var opcode = *(ushort*)a2;
             if (opcode == heartbeatOpcode)
+            {
+                if (!TcClientProfile.AnchorHeartbeat(a2, holdPosition ?? sessionSave.Position, holdRotation ?? sessionSave.Rotation))
+                    return defaultReturn;
                 return sendPacketHook.Original(a1, a2, a3, a4);
+            }
             heldOutbound.AddOrUpdate(opcode, 1, (_, held) => held + 1);
         }
         catch (Exception e)
@@ -794,7 +822,7 @@ public sealed unsafe partial class ZoneControl : IZoneControl
 #else
             const bool safeMode = true;
 #endif
-            if (!safeMode || Plugin.Config.ZoneDownOpcodes.Contains(incomingOpcode))
+            if (!safeMode || TcClientProfile.AllowsIncoming(incomingOpcode))
                 receivePacketHook.Original(a1, a2, a3);
             else
                 System.Threading.Interlocked.Increment(ref heldInbound);

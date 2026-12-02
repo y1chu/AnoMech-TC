@@ -8,8 +8,11 @@ using AnoMech.Core.Native.Implementations;
 using AnoMech.Core.Native.Implementations.Interop;
 using AnoMech.Core.Native.Implementations.Pointers;
 using AnoMech.Core.Native.Interfaces;
+using AnoMech.Core.Native.Implementations.Packets;
 using AnoMech.Multiplayer;
 using AnoMech.Windows;
+using Dalamud.Game;
+using Dalamud.Game.ClientState.Objects;
 using Dalamud.Game.Command;
 using Dalamud.Game.DutyState;
 using Dalamud.Interface.Windowing;
@@ -21,8 +24,9 @@ using CSFramework = FFXIVClientStructs.FFXIV.Client.System.Framework.Framework;
 
 namespace AnoMech;
 
-public sealed class Plugin : IAsyncDalamudPlugin
+public sealed class Plugin : IDalamudPlugin
 {
+    public string Name => "AnoMech TC";
     [PluginService] internal static IDalamudPluginInterface PluginInterface { get; private set; } = null!;
     [PluginService] internal static ITextureProvider TextureProvider { get; private set; } = null!;
     [PluginService] internal static ICommandManager CommandManager { get; private set; } = null!;
@@ -64,8 +68,6 @@ public sealed class Plugin : IAsyncDalamudPlugin
     private DamageDebugWindow DamageDebugWindow { get; init; }
 #endif
 
-    private OpcodeUpdater? opcodeUpdater;
-
     public Plugin()
     {
         // First, so every subsequent construction step's own logging is captured from the start.
@@ -73,12 +75,14 @@ public sealed class Plugin : IAsyncDalamudPlugin
         try
         {
             Config = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
+            TcClientProfile.Validate();
 
             LogManager = new LogManager();
             if (Config.EnableEventLogging) LogManager.Open();
 
+            OpcodeUpdater.Apply();
+            SpawnPacketHandlers.Initialize();
             GameNatives.Install();
-            opcodeUpdater = new OpcodeUpdater();
             Game = new Game();
             Practice = new PracticeLoop(Game);
             Multiplayer = new MultiplayerManager();
@@ -142,7 +146,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
             Log.Warning("[Plugin] Load failed during construction -- tearing down partial state.");
             try
             {
-                Dispose();
+                DisposeCore();
             }
             catch (Exception teardown)
             {
@@ -152,7 +156,14 @@ public sealed class Plugin : IAsyncDalamudPlugin
         }
     }
 
-    public Task LoadAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    public void Dispose()
+    {
+        // API 13 unloads synchronously; waiting for a framework tick on that thread would deadlock.
+        if (Framework.IsInFrameworkUpdateThread)
+            DisposeCore();
+        else
+            DisposeAsync().AsTask().GetAwaiter().GetResult();
+    }
 
     // Dalamud keeps this plugin's services and hooks until this completes, so an unload during a
     // stay leaves it as the Leave button does and frames tick on until the guarded lift is done.
@@ -167,7 +178,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         catch (OperationCanceledException)
         {
             // The game began closing mid-wait.
-            await Framework.RunOnFrameworkThread(Dispose);
+            await Framework.RunOnFrameworkThread(DisposeCore);
         }
     }
 
@@ -186,7 +197,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
             }
             if (zone.GuardArmed) return false;
         }
-        Dispose();
+        DisposeCore();
         return true;
     }
 
@@ -194,7 +205,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
 
     // Null-tolerant throughout: the constructor's failure path calls this on a half-built
     // instance, where anything past the throwing step was never assigned.
-    private void Dispose()
+    private void DisposeCore()
     {
         try
         {
@@ -229,7 +240,6 @@ public sealed class Plugin : IAsyncDalamudPlugin
         Multiplayer?.Dispose();
         Game?.Dispose();
         Natives.Dispose();
-        opcodeUpdater?.Dispose();
         LogManager?.Dispose();
         ConfigWindow?.Dispose();
         MainWindow?.Dispose();
@@ -278,7 +288,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         catch (Exception e) { DiagnosticLog.Warn($"[Plugin] Multiplayer.Tick threw: {e}"); }
     }
 
-    private void OnTerritoryChanged(uint territory)
+    private void OnTerritoryChanged(ushort territory)
     {
         ZoneControl.NoteTerritoryChanged(territory);
         var row = DataManager.GetExcelSheet<TerritoryType>()?.GetRowOrDefault(territory);
@@ -300,14 +310,14 @@ public sealed class Plugin : IAsyncDalamudPlugin
 
     private void OnLogout(int type, int code) => ZoneControl.NoteLogout(type, code);
 
-    private void OnDutyStarted(IDutyStateEventArgs args)
-        => LogManager.LogCombatStart(args.TerritoryType.RowId);
+    private void OnDutyStarted(object? sender, ushort territory)
+        => LogManager.LogCombatStart(territory);
 
-    private void OnDutyWiped(IDutyStateEventArgs args)
-        => LogManager.LogCombatEnd(args.TerritoryType.RowId, wipe: true);
+    private void OnDutyWiped(object? sender, ushort territory)
+        => LogManager.LogCombatEnd(territory, wipe: true);
 
-    private void OnDutyCompleted(IDutyStateEventArgs args)
-        => LogManager.LogCombatEnd(args.TerritoryType.RowId, wipe: false);
+    private void OnDutyCompleted(object? sender, ushort territory)
+        => LogManager.LogCombatEnd(territory, wipe: false);
 
     private void OnCommand(string command, string args)
     {

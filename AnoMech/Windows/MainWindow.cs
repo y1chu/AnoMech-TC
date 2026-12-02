@@ -275,9 +275,9 @@ public unsafe class MainWindow : Window, IDisposable
 
     public override void PreDraw()
     {
-        autoCollapseButton.IconColor = Plugin.Config.AutoCollapseWhileRunning
-            ? StyleColor(ImGuiCol.Text)
-            : StyleColor(ImGuiCol.TextDisabled);
+        autoCollapseButton.Icon = Plugin.Config.AutoCollapseWhileRunning
+            ? FontAwesomeIcon.CompressAlt
+            : FontAwesomeIcon.ExpandAlt;
 
         var uiScale = ImGuiHelpers.GlobalScale;
         var minimumHeight = 80f;

@@ -13,7 +13,7 @@ public sealed class Game : IDisposable
 {
     public EventScheduler Events { get; } = new();
     public SimWorld World { get; }  
-    public ScenarioCatalog Catalog { get; } = ScenarioCatalog.Create();
+    public ScenarioCatalog Catalog { get; } = ScenarioCatalog.Create(Natives.Data);
     public float EventTimeScale { get; set; } = 1f;
     public bool GodMode { get; set; }
     

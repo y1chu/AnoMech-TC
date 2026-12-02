@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using AnoMech.Core.Native.Interfaces;
 using AnoMech.Scenarios.Dsr.P3Nidhogg;
 using AnoMech.Scenarios.Dsr.P5DeathOfTheHeavens;
 using AnoMech.Scenarios.Fru.P2DiamondDust;
@@ -74,6 +75,10 @@ public sealed class ScenarioCatalog
 
     public IReadOnlyList<IPhase> PhasesOf(IZone zone) => phasesByZone[zone];
     public IReadOnlyList<IScenario> ScenariosOf(IPhase phase) => scenariosByPhase[phase];
+
+    public static ScenarioCatalog Create(IGameData data) => new(Create().Scenarios
+        .Where(scenario => data.HasDutyTerritory(scenario.Phase.Zone.TerritoryId))
+        .ToArray());
 
     public static ScenarioCatalog Create() => new(
     [

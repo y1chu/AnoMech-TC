@@ -137,11 +137,12 @@ internal sealed unsafe class Bgm : IBgm
     private static float MusicVolume()
     {
         var manager = SoundManager.Instance();
-        if (manager == null || manager->Disabled || manager->IsSndMaster) return 0f;
+        // The TC host's named mute field still uses an older SoundManager layout.
+        if (manager == null || manager->Disabled || ((byte*)manager)[0x243] != 0) return 0f;
         var master = manager->MasterVolume * manager->ActiveVolume;
         try
         {
-            return manager->GetEffectiveVolume(SoundBus.Music) * master;
+            return manager->GetEffectiveVolume(SoundManager.SoundChannel.Bgm1) * master;
         }
         catch (InvalidOperationException e)
         {

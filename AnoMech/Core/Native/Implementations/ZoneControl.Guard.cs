@@ -153,6 +153,7 @@ public sealed unsafe partial class ZoneControl
         if (!holdSawZoning || Plugin.ObjectTable.LocalPlayer is not { } player) return;
         holdSawZoning = false;
         holdPosition = player.Position;
+        holdRotation = player.Rotation;
         DiagnosticLog.Info($"[ZoneControl] Debug send hold: a zone-in placed the character at {Describe(player.Position, player.Rotation)}; the release restores to there.");
     }
 

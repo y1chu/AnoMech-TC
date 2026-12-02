@@ -46,27 +46,24 @@ public static class SimCharacterDeathExtensions
 
     // Death is party-member-only. Calling Die on a non-party character is a no-op
     // (logged) — bosses are removed via Despawn, not killed.
-    extension(SimCharacter c)
+    // Returns true only when the member actually went down (see Game.Kill):
+    // false on a non-party character, an already-dead member, or one that
+    // survived via godmode. Gate extra on-death logic on this.
+    // The message is the action's name, with `explanation` after it in parentheses.
+    public static bool Die(this SimCharacter c, uint actionId, string? explanation = null)
     {
-        // Returns true only when the member actually went down (see Game.Kill):
-        // false on a non-party character, an already-dead member, or one that
-        // survived via godmode. Gate extra on-death logic on this.
-        // The message is the action's name, with `explanation` after it in parentheses.
-        public bool Die(uint actionId, string? explanation = null)
-        {
-            var name = actionId == Environment ? null : Natives.Data.ActionName(actionId);
-            return Kill(c, Message(name, explanation), actionId, statusId: null);
-        }
-
-        // Killed by a status itself, with no action and none of the environment's wall-death packet:
-        // retail's death when TOP's Doom runs out.
-        public bool DieOfStatus(ushort statusId, string? explanation = null)
-            => Kill(c, Message(Natives.Data.StatusName(statusId), explanation), actionId: null, statusId);
-
-        // Names no action, so nothing downstream can tell which mechanic it was.
-        [Obsolete("Name the action: Die(actionId, explanation).")]
-        public bool Die(string cause) => Kill(c, cause, null, null);
+        var name = actionId == Environment ? null : Natives.Data.ActionName(actionId);
+        return Kill(c, Message(name, explanation), actionId, statusId: null);
     }
+
+    // Killed by a status itself, with no action and none of the environment's wall-death packet:
+    // retail's death when TOP's Doom runs out.
+    public static bool DieOfStatus(this SimCharacter c, ushort statusId, string? explanation = null)
+        => Kill(c, Message(Natives.Data.StatusName(statusId), explanation), actionId: null, statusId);
+
+    // Names no action, so nothing downstream can tell which mechanic it was.
+    [Obsolete("Name the action: Die(actionId, explanation).")]
+    public static bool Die(this SimCharacter c, string cause) => Kill(c, cause, null, null);
 
     private static string Message(string? name, string? explanation)
         => name is null ? explanation ?? "" : explanation is null ? name : $"{name} ({explanation})";

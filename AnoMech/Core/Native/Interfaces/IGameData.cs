@@ -36,6 +36,10 @@ public static class GameDataExtensions
     public static bool CanUse(this IGameData data, byte classJob, uint actionId)
         => data.Action(actionId) is { } action && data.ClassJobCategoryIncludes(action.ClassJobCategory, classJob);
 
+    public static bool HasDutyTerritory(this IGameData data, uint territoryId)
+        => data.TerritoryType(territoryId) is { ContentFinderCondition: not 0 } territory
+           && data.ContentFinderCondition(territory.ContentFinderCondition) is not null;
+
     // The level the duty syncs everyone to.
     public static byte? DutyLevel(this IGameData data, uint territoryId)
         => data.TerritoryType(territoryId) is { ContentFinderCondition: not 0 } territory

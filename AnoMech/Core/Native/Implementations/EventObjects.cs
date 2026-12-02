@@ -1,8 +1,8 @@
 using AnoMech.Core.Game;
 using AnoMech.Core.Native.Implementations.Interop;
+using AnoMech.Core.Native.Implementations.Packets;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
-using FFXIVClientStructs.FFXIV.Client.Game.Network;
 
 namespace AnoMech.Core.Native.Implementations;
 

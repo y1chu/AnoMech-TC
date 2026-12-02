@@ -108,12 +108,12 @@ internal static unsafe class LayoutQuery
                 var inst = instKv.Item2.Value;
                 if (inst == null) continue;
                 total++;
-                if (inst->IsActive) active++;
+                if (inst->WantToBeActive()) active++;
             }
             parts.Add($"0x{layerKv.Item1:X}:{active}/{total}");
         }
         parts.Sort(StringComparer.Ordinal);
-        return header + $"{parts.Count} layers -- " + string.Join(" ", parts);
+        return header + $"{parts.Count} layers (requested active/total) -- " + string.Join(" ", parts);
     }
 
     public static SharedGroupLayoutInstance* FindBySgbPath(string sgbPath)

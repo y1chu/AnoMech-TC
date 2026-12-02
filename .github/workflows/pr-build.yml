@@ -16,6 +16,7 @@ jobs:
 
     env:
       Solution_Name: AnoMech
+      DALAMUD_HOME: ${{ runner.temp }}/dalamud-tc
 
     steps:
     - name: Checkout
@@ -24,12 +25,16 @@ jobs:
     - name: Install .NET
       uses: actions/setup-dotnet@v5
       with:
-        dotnet-version: 10.0.x
+        dotnet-version: 9.0.x
 
-    - name: Download Dalamud
+    - name: Download Taiwan Dalamud API 13
       run: |
-        Invoke-WebRequest -Uri https://goatcorp.github.io/dalamud-distrib/latest.zip -OutFile latest.zip
-        Expand-Archive -Force latest.zip "$env:AppData\XIVLauncher\addon\Hooks\dev"
+        Invoke-WebRequest -Uri https://github.com/yanmucorp/Dalamud/releases/download/26-10-03-01/latest.7z -OutFile latest.7z
+        if ((Get-FileHash latest.7z -Algorithm SHA256).Hash -ne '6AB457A00B2F96468F7AC87A417358CF8D03DA95D4A4BCA645A6306F9C80DB5A') {
+          throw 'Taiwan Dalamud archive hash mismatch.'
+        }
+        7z x latest.7z "-o$env:DALAMUD_HOME" -y
+        if ($LASTEXITCODE -ne 0) { throw 'Could not extract Taiwan Dalamud.' }
 
     - name: Build with dotnet
       run: dotnet build --configuration Release

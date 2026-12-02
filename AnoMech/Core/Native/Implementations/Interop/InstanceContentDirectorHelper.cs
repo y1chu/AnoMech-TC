@@ -3,7 +3,6 @@ using FFXIVClientStructs.FFXIV.Client.Game.Event;
 using FFXIVClientStructs.FFXIV.Client.Game.InstanceContent;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
-using FFXIVClientStructs.FFXIV.Client.Network;
 using FFXIVClientStructs.FFXIV.Client.System.String;
 using Lumina.Excel.Sheets;
 using System;
@@ -51,7 +50,7 @@ internal static unsafe class InstanceContentDirectorHelper
         var localPlayer = Plugin.ObjectTable.LocalPlayer;
         if (localPlayer == null) return false;
 
-        PacketDispatcher.HandleActorControlPacket(localPlayer.EntityId, DirectorUpdateCategory, director->GetEventId(),
+        PacketDispatcherPointers.HandleActorControlPacket(localPlayer.EntityId, DirectorUpdateCategory, director->GetEventId(),
             category, arg1, arg2, arg3, arg4, arg5, arg6, NoTarget, false);
         return true;
     }
