@@ -51,11 +51,11 @@ internal static unsafe class InstanceContentDirectorHelper
         if (localPlayer == null) return false;
 
         PacketDispatcherPointers.HandleActorControlPacket(localPlayer.EntityId, DirectorUpdateCategory, director->GetEventId(),
-            category, arg1, arg2, arg3, arg4, arg5, arg6, NoTarget, false);
+            category, arg1, arg2, arg3, arg4, NoTarget, false);
         return true;
     }
 
-    // ActorControlSelf: p1 director id, p2 variable, p3..p8 its values.
+    // TC ActorControlSelf: p1 director id, p2 variable, p3..p6 its values.
     private const uint DirectorUpdateCategory = 0x6D;
     private const uint NoTarget = 0xE0000000;
 

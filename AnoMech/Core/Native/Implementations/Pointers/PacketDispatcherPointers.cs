@@ -324,9 +324,10 @@ internal unsafe class PacketDispatcherPointers
     [Signature("40 55 53 57 41 54 41 56 48 8D AC 24 ?? ?? ?? ?? B8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 2B E0 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 85 ?? ?? ?? ?? 8B 85", UseFlags = SignatureUseFlags.Pointer, ScanType = ScanType.Text)]
     public static HandleActorControlPacketDelegate HandleActorControlPacket { get; private set; } = null!;
 
+    // The TC client reads the target ID immediately after the sixth control parameter.
     public delegate void HandleActorControlPacketDelegate(uint entityId, uint category,
-        uint arg1, uint arg2, uint arg3, uint arg4, uint arg5, uint arg6, uint arg7, uint arg8,
-        GameObjectId targetId, bool flag);
+        uint arg1, uint arg2, uint arg3, uint arg4, uint arg5, uint arg6,
+        GameObjectId targetId, [MarshalAs(UnmanagedType.U1)] bool replaying);
 
     [Signature("40 53 57 48 81 EC ?? ?? ?? ?? 48 8B FA 8B", UseFlags = SignatureUseFlags.Pointer, ScanType = ScanType.Text)]
     public static HandleActorCastPacketDelegate HandleActorCastPacket { get; private set; } = null!;

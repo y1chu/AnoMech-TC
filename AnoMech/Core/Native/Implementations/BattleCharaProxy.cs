@@ -337,14 +337,14 @@ internal sealed unsafe class BattleCharaProxy : IBattleCharaProxy
     {
         var obj = Ptr;
         if (obj == null) return;
-        PacketDispatcherPointers.HandleActorControlPacket(obj->EntityId, category, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, NoTarget, false);
+        PacketDispatcherPointers.HandleActorControlPacket(obj->EntityId, category, arg1, arg2, arg3, arg4, arg5, arg6, NoTarget, false);
     }
 
     public void ActorControlTarget(uint category, GameObjectId target, uint arg1 = 0, uint arg2 = 0, uint arg3 = 0, uint arg4 = 0)
     {
         var obj = Ptr;
         if (obj == null) return;
-        PacketDispatcherPointers.HandleActorControlPacket(obj->EntityId, category, arg1, arg2, arg3, arg4, 0, 0, 0, 0, target, false);
+        PacketDispatcherPointers.HandleActorControlPacket(obj->EntityId, category, arg1, arg2, arg3, arg4, 0, 0, target, false);
     }
 
     // Within this many yalms of the target the approach counts as arrived. UNVERIFIED: retail's value.
